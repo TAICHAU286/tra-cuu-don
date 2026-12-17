@@ -2,10 +2,12 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7jUZ5j0Y8nqtgRYTyRoQtxCNYSs3WcSkGiQJDFxIhUI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tra cứu đơn và báo cáo sản xuất</title>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="vendor/supabase-js-2.120.1.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -668,7 +670,7 @@ async function loadSb(){
   finally{loading=false}
 }
 $('reload').addEventListener('click',()=>loadSb());
-$('logout').addEventListener('click',async()=>{if(sb)await sb.auth.signOut();location.reload()});
+$('logout').addEventListener('click',async()=>{if(sb)await sb.auth.signOut({scope:'local'});location.reload()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loadedAt&&Date.now()-loadedAt>5*60e3)loadSb()});
 /* ---- đăng nhập bằng mã gửi qua email ---- */
 let lEmail='';
@@ -677,7 +679,7 @@ function showLogin(on){$('login').hidden=!on}
 $('lForm').addEventListener('submit',async e=>{e.preventDefault();lEmail=$('lEmail').value.trim();if(!lEmail)return;$('lSend').disabled=true;
   const {error}=await sb.auth.signInWithOtp({email:lEmail,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
   $('lSend').disabled=false;
-  if(error){lMsg(/signups? not allowed|not found|Signups/i.test(error.message)?'Email này chưa được mời. Nhờ người quản lý mời email này trong Supabase.':/rate|seconds/i.test(error.message)?'Vừa gửi link rồi, đợi một phút rồi thử lại.':'Không gửi được mã: '+error.message,true);return}
+  if(error){lMsg(/signups? not allowed|not found|Signups/i.test(error.message)?'Email này chưa được mời. Nhờ người quản lý mời email này trong Supabase.':/rate|seconds/i.test(error.message)?'Vừa gửi link rồi, đợi một phút rồi thử lại.':'Không gửi được link: '+error.message,true);return}
   $('lForm').hidden=true;$('cForm').hidden=false;lMsg(`Đã gửi link tới ${lEmail}. Mở email trên chính điện thoại này và bấm đường link trong đó, app sẽ tự đăng nhập. Nếu email có mã số thì nhập ở ô dưới cũng được.`)});
 $('cForm').addEventListener('submit',async e=>{e.preventDefault();const token=$('lCode').value.replace(/\s/g,'');if(!token)return;$('lGo').disabled=true;
   const {error}=await sb.auth.verifyOtp({email:lEmail,token,type:'email'});$('lGo').disabled=false;
@@ -693,7 +695,7 @@ dlP=Promise.resolve({save:async({filename,data})=>{
 route();
 if(!sb){$('srcText').textContent='Chưa điền cấu hình Supabase trong config.js.'}
 else{
-  sb.auth.onAuthStateChange((ev,session)=>{if(session){if(fromLink)cleanUrl();showLogin(false);if(ev==='SIGNED_IN'||ev==='INITIAL_SESSION')setTimeout(loadSb,0)}else{showLogin(true);if(linkErr){cleanUrl();lMsg(/expired/i.test(linkErr)?'Link đăng nhập đã hết hạn hoặc đã dùng rồi. Nhập email để gửi link mới.':'Link đăng nhập không dùng được. Nhập email để gửi link mới.',true)}}});
+  sb.auth.onAuthStateChange((ev,session)=>{if(session){if(fromLink)cleanUrl();showLogin(false);if(ev==='INITIAL_SESSION'||(ev==='SIGNED_IN'&&!loadedAt))setTimeout(loadSb,0)}else{showLogin(true);if(linkErr){cleanUrl();lMsg(/expired/i.test(linkErr)?'Link đăng nhập đã hết hạn hoặc đã dùng rồi. Nhập email để gửi link mới.':'Link đăng nhập không dùng được. Nhập email để gửi link mới.',true)}}});
 }
 }
 </script>
