@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7jUZ5j0Y8nqtgRYTyRoQtxCNYSs3WcSkGiQJDFxIhUI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PTixgiF8tDwC7tPcZju2CzCr4C0VXpcNUUl2+oc6RJc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tra cứu đơn và báo cáo sản xuất</title>
@@ -273,6 +273,7 @@ const pd=s=>{const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s||''));return
 const today=(()=>{const d=new Date();d.setHours(0,0,0,0);return d})();
 const days=d=>d?Math.round((d-today)/864e5):null;
 const dm=d=>d?`${d.getDate()}/${d.getMonth()+1}`:'';
+const pdx=s=>{s=String(s||'').trim();let m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);if(m)return new Date(+m[1],m[2]-1,+m[3]);m=/^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?/.exec(s);if(!m)return null;let y=m[3]?+m[3]:today.getFullYear();if(y<100)y+=2000;const d=new Date(y,m[2]-1,+m[1]);return isNaN(d)||d.getDate()!=+m[1]?null:d};
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 const cell=(r,i)=>(r&&r[i]!=null?String(r[i]).trim():'');
 const numVi=s=>{s=String(s??'').replace(/\s/g,'');if(/^-?$/.test(s))return 0;return num(s.replace(/\./g,'').replace(',','.'))};
@@ -315,6 +316,10 @@ function model(){
      return{po:g,ten,kh:f.kh,khTen:f.khTen,ma:main?main.ma:'',vo:main?main.ton:0,pk:[...items.values()].sort((a,b)=>a.ma.localeCompare(b.ma)),open:M.byPo.has(g),k:norm([ten,g,...rows.map(x=>x.ma+' '+x.po)].join(' '))};
    }).filter(x=>x.vo>0||x.pk.some(a=>a.ton>0));
    M.tonVo.forEach(x=>x.ton=x.vo);}
+  /* hạn cắt: cột "Cần cắt trước ngày" ở tab PO; tới ngày đó mà chưa cắt đủ là cảnh báo */
+  M.hanCat=new Map();(R.hanCat||[]).slice(1).forEach(r=>{const po=cell(r,0),d=pdx(cell(r,1));if(!po||!d)return;const o=M.hanCat.get(po);if(!o||d<o)M.hanCat.set(po,d)});
+  orders.forEach(x=>{const d=M.hanCat.get(x.po)||null;x.hc=d;x.hcD=days(d);x.hcTre=!!d&&x.hcD<=0&&x.cat<x.sl});
+  M.wHan=orders.filter(x=>x.hcTre).sort((a,b)=>a.hcD-b.hcD);
   M.vo=new Map();(R.khoTon||[]).slice(1).forEach(r=>{const po=cell(r,1);if(!M.byPo.has(po))return;M.vo.set(po,{ton0:numVi(r[8]),nhan:numVi(r[9]),xuat:numVi(r[10]),suaNhan:numVi(r[11]),thoSua:numVi(r[12]),ton:numVi(r[13])})});
 }
 
@@ -330,7 +335,7 @@ function status(x){
 }
 function card(x){
   const[c,t]=status(x),s=x.sl||1,dg=Math.min(x.giao,s),xg=Math.max(0,Math.min(x.xong,s)-dg);
-  const stuck=x.vuong&&x.stage!=='Chờ giao'?`<div class="stuck">${esc(stuckText(x.vuong))}</div>`:'';
+  const stuck=(x.hcTre?`<div class="stuck">${x.hcD<0?'Quá':'Hôm nay là'} hạn cắt ${dm(x.hc)}, mới cắt ${fmt(x.cat)}/${fmt(x.sl)}</div>`:'')+(x.vuong&&x.stage!=='Chờ giao'?`<div class="stuck">${esc(stuckText(x.vuong))}</div>`:'');
   return `<button class="oc" type="button" data-po="${esc(x.po)}"><div class="top"><div><div class="nm">${esc(x.ten)}</div><div class="sub">${esc(x.kh)} · PO ${esc(x.po)}</div></div><span class="pill ${c}">${t}</span></div>
   <div class="prog"><div class="lb"><span>Hoàn tất <b>${fmt(x.xong)}</b>/${fmt(x.sl)}</span><span>${x.kho&&x.con==null?'':`Đã giao <b>${fmt(x.giao)}</b>`}</span></div><div class="track"><i class="d" style="width:${dg/s*100}%"></i><i class="x" style="width:${xg/s*100}%"></i></div></div>${stuck}</button>`;
 }
@@ -379,7 +384,7 @@ function openDetail(po){
   const[c,t]=status(x),inf=M.info.get(po)||{};
   $('dTitle').textContent=x.ten;$('dSub').textContent=`${x.kh} · PO ${po}`;
   const s=x.sl||1,st=[['Cắt',x.cat],...(x.theuN?[['Thêu',x.theuG]]:[]),['Thợ may trả vỏ',x.vo],['Hoàn tất',x.xong],...(x.kho&&x.con==null?[]:[['Giao khách',x.giao]])];
-  let h=`<div class="facts">${[['Tình trạng',`<span class="pill ${c}">${t}</span>`],['Số lượng',fmt(x.sl)],['Đợt giao kế',esc(x.dot||'—')],['Còn phải giao',x.con==null?'—':fmt(x.con)],['Loại đơn',esc(x.loai)],['Sales',esc(inf.sales||'—')],['Nhận đơn',esc(x.nhan)],['Hạn kết đơn',esc(x.ket)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
+  let h=`<div class="facts">${[['Tình trạng',`<span class="pill ${c}">${t}</span>`],['Số lượng',fmt(x.sl)],['Đợt giao kế',esc(x.dot||'—')],['Còn phải giao',x.con==null?'—':fmt(x.con)],['Loại đơn',esc(x.loai)],['Sales',esc(inf.sales||'—')],['Nhận đơn',esc(x.nhan)],['Hạn kết đơn',esc(x.ket)],...(x.hc?[['Cần cắt trước',x.hcTre?`<span class="pill late">${dm(x.hc)}, chưa cắt đủ</span>`:dm(x.hc)+(x.cat>=x.sl?' · đã cắt đủ':'')]]:[])].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
   if(x.vuong)h+=`<div class="alertbox ${x.stage==='Chờ giao'?'ok':''}">${esc(x.vuong)}</div>`;
   const vo=M.vo.get(po),pks=M.pk.filter(a=>a.po===po);
   /* mỗi phụ kiện một dòng nhỏ: số nhận từ thợ / số lượng đơn */
@@ -485,7 +490,7 @@ function renderReport(){
     const short=late.filter(x=>x.stage!=='Chờ giao').length;
     const lede=`${top?`Nhiều nhất đang vướng ở khâu ${top.toLowerCase()} (${by[top]} đơn). `:''}${by['Chờ giao']?`Thêm ${by['Chờ giao']} đơn đã đủ hàng, chỉ chờ giao.`:''}`;
     h=head(`${fmt(short)} đơn tới hạn giao mà còn thiếu hàng`,`${lede} Cảnh báo tính lúc ${esc(M.updated||'—')}.`);
-    const k=[['Cảnh báo giao hàng',lateN,'giao'],['Thêu trễ',M.counts['Thêu trễ'],'theu'],['Lô may quá hẹn',M.counts['May trễ'],'may'],['Cắt trễ',M.counts['Cắt trễ'],'cat'],['Vỏ thợ may đang giữ',kv(/thợ may đang giữ/i)],['Hàng xong chưa giao',kv(/xong chưa giao/i)]];
+    const k=[['Cảnh báo giao hàng',lateN,'giao'],['Thêu trễ',M.counts['Thêu trễ'],'theu'],['Lô may quá hẹn',M.counts['May trễ'],'may'],['Cắt trễ',M.counts['Cắt trễ'],'cat'],['Quá hạn cắt',M.wHan.length,'han'],['Vỏ thợ may đang giữ',kv(/thợ may đang giữ/i)],['Hàng xong chưa giao',kv(/xong chưa giao/i)]];
     h+=`<div class="flow">${k.filter(r=>r[1]!=null).map(([l,v,w])=>w?`<button type="button" class="st ${v?'alert':''}" data-w="${w}"><div class="v">${fmt(v)}</div><div class="l">${l} ›</div></button>`:`<div class="st"><div class="v">${fmt(v)}</div><div class="l">${l}</div></div>`).join('')}</div>`;
     const mx=Math.max(...order.map(k=>by[k]),1);
     RD={title:`${fmt(short)} đơn tới hạn giao mà còn thiếu hàng`,sub:lede,groups:[{name:'Cảnh báo',tiles:k.filter(r=>r[1]!=null).map(r=>[r[0],r[1]])}],bars:{name:'Đơn trễ đang vướng ở đâu',rows:order.map(k=>[k==='Chờ giao'?'Đủ hàng, chờ giao':k,by[k],k==='Chờ giao'])},file:'tinh-hinh-don'};
@@ -599,10 +604,10 @@ $('ov').addEventListener('click',e=>{if(e.target.id==='ov')$('ov').classList.rem
 addEventListener('keydown',e=>{if(e.key==='Escape')$('ov').classList.remove('on')});
 
 /* ================= CẢNH BÁO ================= */
-const WT=[['giao','Giao trễ'],['theu','Thêu'],['may','Thợ may'],['cat','Cắt']];
+const WT=[['giao','Giao trễ'],['han','Hạn cắt'],['theu','Thêu'],['may','Thợ may'],['cat','Cắt']];
 function renderWarn(){
   if(!M.orders)return;
-  const L={giao:M.wGiao,theu:M.wTheu,may:M.wMay,cat:M.wCat};
+  const L={giao:M.wGiao,han:M.wHan,theu:M.wTheu,may:M.wMay,cat:M.wCat};
   $('wSeg').innerHTML=WT.map(([k,l])=>`<button type="button" data-w="${k}" aria-pressed="${k===S.w}">${l} ${L[k].length}</button>`).join('');
   const rows=L[S.w];let h='',meta='';
   const oc=(po,nm,sub,pill,cls,line)=>`<button class="oc" type="button" ${M.byPo.has(po)?`data-po="${esc(po)}"`:''}><div class="top"><div><div class="nm">${esc(nm)}</div><div class="sub">${sub}</div></div><span class="pill ${cls}">${pill}</span></div>${line?`<div class="stuck">${line}</div>`:''}</button>`;
@@ -611,6 +616,7 @@ function renderWarn(){
   if(S.w==='theu'){meta='Hàng gửi thêu quá 5 ngày chưa trả hết, lâu nhất trên cùng.';h=rows.map(r=>oc(cell(r,0),cell(r,1),`${esc(cell(r,2))} · PO ${esc(cell(r,0))} · còn nợ <b>${fmt(num(r[3]))}</b> từ ${esc(cell(r,4))}`,`${esc(cell(r,5))} ngày`,'late','')).join('')}
   if(S.w==='may'){meta='Lô quá ngày hẹn mà thợ chưa trả đủ vỏ.';h=rows.map(r=>oc(cell(r,1),cell(r,3),`<b>${esc(cell(r,0))}</b> · còn giữ <b>${fmt(num(r[4]))}</b> · hẹn ${esc(cell(r,5))}`,`Quá ${esc(cell(r,6))} ngày`,'late',cell(r,7)?esc(cell(r,7)):'')).join('')}
   if(S.w==='cat'){meta='Quá ngày cắt dự kiến mà chưa cắt xong.';h=rows.map(r=>oc(cell(r,0),cell(r,2),`${esc(cell(r,1))} · lô ${esc(cell(r,0))} · đã cắt ${fmt(num(r[3]))}/${fmt(num(r[4]))}`,`Trễ ${esc(cell(r,6))} ngày`,'late','')).join('')}
+  if(S.w==='han'){meta='Đơn tới ngày cần cắt trước mà chưa cắt đủ số lượng. Ngày lấy từ cột Cần cắt trước ngày ở tab PO.';h=rows.map(x=>oc(x.po,x.ten,`${esc(x.kh)} · PO ${esc(x.po)} · đã cắt <b>${fmt(x.cat)}</b>/${fmt(x.sl)}`,x.hcD<0?`Trễ ${-x.hcD} ngày`:'Hạn hôm nay','late',`Cần cắt trước ${dm(x.hc)}`)).join('')}
   $('wMeta').textContent=meta;$('wList').innerHTML=h||'<div class="empty">Không có cảnh báo nào ở mục này.</div>';
 }
 $('wSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.w=b.dataset.w;renderWarn()});
