@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/7+e2ha7VonJ7y8iDCnI8ab/buapLwCjIf5WLVHdOzM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4VjEsishpVo1dpuQAlRvIwIjewgXk0Dxjj2zq88i8Qw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tra cứu đơn và báo cáo sản xuất</title>
@@ -478,8 +478,7 @@ function renderReport(){
     const sub=out?`Xuất hàng ${fmt(out.tot[0]?.[1]||0)} cái.`:'';
     const pick=days.length?`<div class="dpick"><button type="button" data-dstep="-1" aria-label="Ngày trước" ${di===0?'disabled':''}>‹</button><input type="date" id="dPick" aria-label="Chọn ngày báo cáo" value="${toIso(date)}" min="${toIso(days[0])}" max="${toIso(days[days.length-1])}"><button type="button" data-dstep="1" aria-label="Ngày sau" ${di<0||di===days.length-1?'disabled':''}>›</button>${S.d&&S.d!==base?`<button type="button" class="lk" data-dreset>Về ngày ${esc(base.slice(0,5))}</button>`:''}</div>`:'';
     RD={title:`Báo cáo sản xuất ngày ${date}`,sub:out?`Xuất hàng ${fmt(out.tot[0]?.[1]||0)} cái`:'',groups,file:`bao-cao-ngay-${date.replace(/\//g,'-')}`};
-    h=head(`Ngày ${esc(date)}`,sub)+pick+groups.map(g=>{const on=g.tiles.filter(t=>t[1]),off=g.tiles.filter(t=>!t[1]);
-      return `<div class="h3s">${g.name}</div><div class="flow">${on.map(([l,v])=>`<div class="st"><div class="v">${fmt(v)}</div><div class="l">${esc(l)}</div></div>`).join('')}</div>${off.length?`<p class="nil">Chưa có số: ${off.map(t=>esc(t[0])).join(', ')}</p>`:''}`}).join('')+
+    h=head(`Ngày ${esc(date)}`,sub)+pick+groups.map(g=>`<div class="h3s">${g.name}</div><div class="flow">${g.tiles.map(([l,v])=>`<div class="st ${v?'':'zero'}"><div class="v">${fmt(v)}</div><div class="l">${esc(l)}</div></div>`).join('')}</div>`).join('')+
     `<div class="h3s">Chi tiết từng khâu</div>`;
     const qRe=/^(SL|Số lượng|Đã cắt|Thêu trả|SL giao|SL phát|SL xuất|SL đóng)/i;
     h+=all.filter(s=>s.data.length).map(s=>{const q=ci(s,qRe),tot=q>=0?s.data.reduce((a,r)=>a+num(r[q]),0):0;
@@ -549,11 +548,11 @@ function drawReport(ctx,W){
   if(CUR.note){y=wrap(CUR.note,P,y+8,W-2*P,40,F(500,30,'i'),C.ink)+10}
   // nhóm ô số
   (CUR.groups||[]).forEach(g=>{
-    const on=g.tiles.filter(t=>t[1]),off=g.tiles.filter(t=>!t[1]);if(!on.length&&!off.length)return;
+    const on=g.tiles,off=[];if(!on.length)return;
     ctx.font=F(600,26,'i');ctx.fillStyle=C.mut;ctx.fillText(g.name,P,y+6);y+=26;
     const cols=3,gap=18,tw=(W-2*P-gap*(cols-1))/cols,th=150;
     on.forEach((t,i)=>{const x=P+(i%cols)*(tw+gap),yy=y+Math.floor(i/cols)*(th+gap);ctx.fillStyle=C.tile;rr(ctx,x,yy,tw,th,18);ctx.fill();
-      ctx.fillStyle=C.ink;ctx.font=F(600,54,'o');ctx.fillText(fmt(t[1]),x+24,yy+74);
+      ctx.fillStyle=t[1]?C.ink:C.mut;ctx.font=F(600,54,'o');ctx.fillText(fmt(t[1]),x+24,yy+74);
       ctx.font=F(500,26,'i');ctx.fillStyle=C.mut;let l=t[0];while(ctx.measureText(l).width>tw-40&&l.length>3)l=l.slice(0,-2);ctx.fillText(l===t[0]?l:l+'…',x+24,yy+120)});
     y+=Math.ceil(on.length/cols)*(th+gap);
     if(off.length){y=wrap('Chưa có số: '+off.map(t=>t[0]).join(', '),P,y+22,W-2*P,34,F(400,24,'i'),C.mut)}
