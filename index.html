@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PTixgiF8tDwC7tPcZju2CzCr4C0VXpcNUUl2+oc6RJc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/7+e2ha7VonJ7y8iDCnI8ab/buapLwCjIf5WLVHdOzM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tra cứu đơn và báo cáo sản xuất</title>
@@ -169,6 +169,11 @@ details.sec .in{padding:0 14px 12px}
 .pk .q{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .pk small{display:block;color:var(--mut);font-size:12.5px;font-weight:400}
 .oc .pks{margin-top:10px}
+.dpick{display:flex;align-items:center;gap:8px;margin:-4px 2px 16px;flex-wrap:wrap}
+.dpick button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;min-width:44px;min-height:44px;font-size:20px;line-height:1}
+.dpick button:disabled{opacity:.35}
+.dpick input{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;min-height:44px;padding:0 12px;font:inherit}
+.dpick .lk{border:0;background:none;color:var(--mut);font-size:14px;min-width:0;text-decoration:underline}
 .rtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .shot{flex:none;display:inline-flex;align-items:center;gap:8px;border:0;background:var(--org);color:#fff;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:600;font-size:15px}
 .shot svg{width:18px;height:18px}
@@ -280,7 +285,7 @@ const numVi=s=>{s=String(s??'').replace(/\s/g,'');if(/^-?$/.test(s))return 0;ret
 const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1).toLowerCase():'';
 
 let R={},src='db',snapAt='',liveAt='',dbAt='';
-const S={q:'',f:'all',shown:30,w:'giao',r:'ngay'};
+const S={q:'',f:'all',shown:30,w:'giao',r:'ngay',d:''};
 let M={};
 
 function stageOf(v){if(!v)return'';if(/đủ hàng/i.test(v))return'Chờ giao';if(/cắt thiếu/i.test(v))return'Cắt';if(/thêu/i.test(v))return'Thêu';if(/thợ may/i.test(v))return'May';if(/hoàn thiện/i.test(v))return'Hoàn thiện';return'Khác'}
@@ -447,18 +452,33 @@ function secShot(title,sub,sec,qRe,file){
   SECS.push({title,sub,list,file});return SECS.length-1;
 }
 
+/* báo cáo ngày cho ngày khác: ghép các khối dòng (từ ngayLog) vào đúng cột như tab báo cáo, rồi tính lại số tổng */
+const toIso=d=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d||'');return m?`${m[3]}-${m[2]}-${m[1]}`:''};
+const fromIso=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?`${m[3]}/${m[2]}/${m[1]}`:''};
+function rebuild(tpl,blocks,d){
+  const rows=tpl.slice(0,4).map(r=>[...(r||[])]);while(rows.length<4)rows.push([]);rows[1][1]=d;
+  const n=Math.max(0,...blocks.map(b=>b[1].length));
+  for(let i=0;i<n;i++){const r=[];blocks.forEach(([c,rs])=>(rs[i]||[]).forEach((v,k)=>r[c+k]=v));rows.push(Array.from(r,v=>v??''))}
+  const T=rows[2];T.forEach((v,i)=>{if(/^-?[\d.,]+$/.test(String(v).trim()))T[i]=String(rows.slice(4).reduce((a,r)=>a+num(r[i]),0))});
+  return rows;
+}
 function renderReport(){
   if(!M.orders)return;let h='';SECS=[];
   if(S.r==='ngay'){
-    const A=R.ngayCTM||[],B=R.ngayHT||[],sa=sections(A,2,3,4),sb=sections(B,2,3,4),all=[...sa,...sb];
-    const date=cell(A[1],1)||cell(B[1],1);
+    let A=R.ngayCTM||[],B=R.ngayHT||[];
+    const base=cell(A[1],1)||cell(B[1],1),L=R.ngayLog,days=L&&Array.isArray(L.ngay)?L.ngay:[];
+    if(!days.includes(S.d))S.d='';
+    if(S.d&&S.d!==base){A=rebuild(A,(L.ctm||{})[S.d]||[],S.d);B=rebuild(B,(L.ht||{})[S.d]||[],S.d)}
+    const sa=sections(A,2,3,4),sb=sections(B,2,3,4),all=[...sa,...sb];
+    const date=S.d||base,di=days.indexOf(date);
     const name=s=>cap(s.title.replace(/\s*\(.*\)/,''));
     const tiles=[];all.forEach(s=>{if(s.tot.length>1)s.tot.forEach(([l,v])=>tiles.push([cap(l),v,'']));else tiles.push([name(s),s.tot[0]?.[1]??0,''])});
     const out=all.find(s=>/xuất/i.test(s.title));
     const groups=[{name:'Cắt, thêu, may',tiles:tiles.slice(0,tiles.length-sb.length)},{name:'Hoàn thiện',tiles:tiles.slice(tiles.length-sb.length)}];
-    const sub=`${out?`Xuất hàng ${fmt(out.tot[0]?.[1]||0)} cái. `:''}Theo ô “Chọn ngày” trong file.`;
+    const sub=out?`Xuất hàng ${fmt(out.tot[0]?.[1]||0)} cái.`:'';
+    const pick=days.length?`<div class="dpick"><button type="button" data-dstep="-1" aria-label="Ngày trước" ${di===0?'disabled':''}>‹</button><input type="date" id="dPick" aria-label="Chọn ngày báo cáo" value="${toIso(date)}" min="${toIso(days[0])}" max="${toIso(days[days.length-1])}"><button type="button" data-dstep="1" aria-label="Ngày sau" ${di<0||di===days.length-1?'disabled':''}>›</button>${S.d&&S.d!==base?`<button type="button" class="lk" data-dreset>Về ngày ${esc(base.slice(0,5))}</button>`:''}</div>`:'';
     RD={title:`Báo cáo sản xuất ngày ${date}`,sub:out?`Xuất hàng ${fmt(out.tot[0]?.[1]||0)} cái`:'',groups,file:`bao-cao-ngay-${date.replace(/\//g,'-')}`};
-    h=head(`Ngày ${esc(date)}`,sub)+groups.map(g=>{const on=g.tiles.filter(t=>t[1]),off=g.tiles.filter(t=>!t[1]);
+    h=head(`Ngày ${esc(date)}`,sub)+pick+groups.map(g=>{const on=g.tiles.filter(t=>t[1]),off=g.tiles.filter(t=>!t[1]);
       return `<div class="h3s">${g.name}</div><div class="flow">${on.map(([l,v])=>`<div class="st"><div class="v">${fmt(v)}</div><div class="l">${esc(l)}</div></div>`).join('')}</div>${off.length?`<p class="nil">Chưa có số: ${off.map(t=>esc(t[0])).join(', ')}</p>`:''}`}).join('')+
     `<div class="h3s">Chi tiết từng khâu</div>`;
     const qRe=/^(SL|Số lượng|Đã cắt|Thêu trả|SL giao|SL phát|SL xuất|SL đóng)/i;
@@ -506,7 +526,9 @@ function renderReport(){
   }
   $('rBody').innerHTML=h;
 }
-$('rBody').addEventListener('click',e=>{if(e.target.closest('#shot')){shoot(RD,$('shot'));return}const sb=e.target.closest('[data-sec]');if(sb){shoot(SECS[+sb.dataset.sec],sb);return}const b=e.target.closest('[data-w]');if(!b)return;S.w=b.dataset.w;location.hash='canh-bao'});
+$('rBody').addEventListener('change',e=>{if(e.target.id!=='dPick')return;const d=fromIso(e.target.value),L=R.ngayLog;if(d&&L&&L.ngay.includes(d)){S.d=d;renderReport()}else e.target.value=toIso(S.d||cell((R.ngayCTM||[])[1],1))});
+$('rBody').addEventListener('click',e=>{const st=e.target.closest('[data-dstep]'),rs=e.target.closest('[data-dreset]');if(st||rs){const L=R.ngayLog,days=L?L.ngay:[],cur=S.d||cell((R.ngayCTM||[])[1],1)||cell((R.ngayHT||[])[1],1),i=days.indexOf(cur);if(rs)S.d='';else{const j=i<0?days.length-1:i+ +st.dataset.dstep;if(days[j])S.d=days[j]}renderReport();return}
+  if(e.target.closest('#shot')){shoot(RD,$('shot'));return}const sb=e.target.closest('[data-sec]');if(sb){shoot(SECS[+sb.dataset.sec],sb);return}const b=e.target.closest('[data-w]');if(!b)return;S.w=b.dataset.w;location.hash='canh-bao'});
 
 /* ================= CHỤP BÁO CÁO THÀNH HÌNH =================
    Vẽ lại báo cáo đang xem (RD) lên canvas khổ 1080px, nền trắng, rồi chép vào bộ nhớ tạm. */
