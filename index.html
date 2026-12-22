@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-4VjEsishpVo1dpuQAlRvIwIjewgXk0Dxjj2zq88i8Qw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-31OwILLzJ3uSwoosI+yv+clpsdsZT9F5vdmfnr7mUZU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tra cứu đơn và báo cáo sản xuất</title>
@@ -202,7 +202,7 @@ details.sec .in{padding:0 14px 12px}
 <body>
 <header class="appbar"><div class="wrap">
   <h1 id="pageTitle">Tra cứu đơn hàng</h1>
-  <div class="fresh"><span class="dot" id="srcDot"></span><span id="srcText">Đang tải dữ liệu…</span><button id="reload" type="button">Tải lại</button><button id="logout" type="button">Đăng xuất</button></div>
+  <div class="fresh"><span class="dot" id="srcDot"></span><span id="srcText">Đang tải dữ liệu…</span><button id="reload" type="button">Tải lại</button><button id="setPw" type="button">Mật khẩu</button><button id="logout" type="button">Đăng xuất</button></div>
 </div></header>
 
 <nav class="tabs" aria-label="Chuyển trang">
@@ -248,9 +248,15 @@ details.sec .in{padding:0 14px 12px}
 
 <div class="login" id="login" hidden><div class="lbox">
   <h1>Tra cứu đơn và báo cáo</h1>
-  <p id="lMsg">Nhập email đã được cấp quyền. App sẽ gửi một đường link đăng nhập vào email đó.</p>
-  <form id="lForm"><input id="lEmail" type="email" autocomplete="email" inputmode="email" placeholder="email của bạn" required><button type="submit" id="lSend">Gửi link đăng nhập</button></form>
+  <p id="lMsg">Nhập email và mật khẩu.</p>
+  <form id="pForm"><input id="pEmail" type="email" autocomplete="username" inputmode="email" placeholder="email của bạn" required><input id="pPass" type="password" autocomplete="current-password" placeholder="mật khẩu" required><button type="submit" id="pGo">Đăng nhập</button><button type="button" class="lnk" id="toLink">Chưa có hoặc quên mật khẩu? Đăng nhập bằng link email</button></form>
+  <form id="lForm" hidden><input id="lEmail" type="email" autocomplete="email" inputmode="email" placeholder="email của bạn" required><button type="submit" id="lSend">Gửi link đăng nhập</button><button type="button" class="lnk" id="toPass">Quay lại đăng nhập bằng mật khẩu</button></form>
   <form id="cForm" hidden><input id="lCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Mã số (nếu email có)" maxlength="10" required><button type="submit" id="lGo">Đăng nhập bằng mã</button><button type="button" class="lnk" id="lBack">Dùng email khác</button></form>
+</div></div>
+<div class="login" id="pwBox" hidden role="dialog" aria-modal="true" aria-labelledby="pwT"><div class="lbox">
+  <h1 id="pwT">Đặt mật khẩu</h1>
+  <p id="pwMsg">Đặt mật khẩu để lần sau đăng nhập bằng email và mật khẩu, không cần chờ email.</p>
+  <form id="pwForm"><input type="email" id="pwUser" autocomplete="username" hidden><input id="pw1" type="password" autocomplete="new-password" placeholder="mật khẩu mới, ít nhất 8 ký tự" minlength="8" required><input id="pw2" type="password" autocomplete="new-password" placeholder="nhập lại mật khẩu mới" minlength="8" required><button type="submit" id="pwGo">Lưu mật khẩu</button><button type="button" class="lnk" id="pwClose">Để sau</button></form>
 </div></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="Hình báo cáo"><div class="ovbox"><div class="im"><img id="ovImg" alt="Hình báo cáo"></div><div class="ft"><p class="msg" id="ovMsg"></p><div class="btns"><button type="button" id="ovCopy" class="pri">Chép hình</button><button type="button" id="ovSave" hidden>Lưu hình</button><button type="button" id="ovClose">Đóng</button></div></div></div></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="dTitle">
@@ -703,15 +709,32 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loadedAt&
 let lEmail='';
 const lMsg=(t,err)=>{const m=$('lMsg');m.textContent=t;m.className=err?'err':''};
 function showLogin(on){$('login').hidden=!on}
+const PMSG='Nhập email và mật khẩu.',LMSG='Nhập email đã được cấp quyền. App sẽ gửi một đường link đăng nhập vào email đó.';
+$('toLink').addEventListener('click',()=>{$('pForm').hidden=true;$('lForm').hidden=false;$('lEmail').value=$('pEmail').value;lMsg(LMSG)});
+$('toPass').addEventListener('click',()=>{$('lForm').hidden=true;$('pForm').hidden=false;lMsg(PMSG)});
+$('pForm').addEventListener('submit',async e=>{e.preventDefault();const email=$('pEmail').value.trim(),password=$('pPass').value;if(!email||!password||!sb)return;$('pGo').disabled=true;
+  const {error}=await sb.auth.signInWithPassword({email,password});$('pGo').disabled=false;
+  if(error){lMsg(/invalid login|invalid credentials/i.test(error.message)?'Sai email hoặc mật khẩu. Nếu chưa đặt mật khẩu, bấm Đăng nhập bằng link email ở dưới.':/rate|too many/i.test(error.message)?'Thử sai nhiều lần quá, đợi vài phút rồi thử lại.':'Không đăng nhập được: '+error.message,true);return}
+  $('pPass').value='';lMsg(PMSG)});
+/* đặt hoặc đổi mật khẩu khi đã đăng nhập */
+function openPw(msg){$('pwMsg').textContent=msg||'Đặt mật khẩu để lần sau đăng nhập bằng email và mật khẩu, không cần chờ email.';$('pwMsg').className='';$('pw1').value='';$('pw2').value='';$('pwBox').hidden=false;$('pw1').focus()}
+$('setPw').addEventListener('click',()=>openPw());
+$('pwClose').addEventListener('click',()=>{$('pwBox').hidden=true});
+$('pwForm').addEventListener('submit',async e=>{e.preventDefault();const a=$('pw1').value,b=$('pw2').value,m=$('pwMsg');
+  if(a.length<8){m.textContent='Mật khẩu cần ít nhất 8 ký tự.';m.className='err';return}
+  if(a!==b){m.textContent='Hai lần nhập không giống nhau.';m.className='err';return}
+  $('pwGo').disabled=true;const {error}=await sb.auth.updateUser({password:a});$('pwGo').disabled=false;
+  if(error){m.textContent=/different/i.test(error.message)?'Mật khẩu mới phải khác mật khẩu cũ.':/reauth|nonce/i.test(error.message)?'Supabase cần xác nhận lại trước khi đổi mật khẩu. Đăng xuất, đăng nhập lại rồi thử.':'Không lưu được: '+error.message;m.className='err';return}
+  $('pw1').value='';$('pw2').value='';$('pwBox').hidden=true;$('srcText').textContent='Đã lưu mật khẩu. Lần sau đăng nhập bằng email và mật khẩu.'});
 $('lForm').addEventListener('submit',async e=>{e.preventDefault();lEmail=$('lEmail').value.trim();if(!lEmail)return;$('lSend').disabled=true;
   const {error}=await sb.auth.signInWithOtp({email:lEmail,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
   $('lSend').disabled=false;
-  if(error){lMsg(/signups? not allowed|not found|Signups/i.test(error.message)?'Email này chưa được mời. Nhờ người quản lý mời email này trong Supabase.':/rate|seconds/i.test(error.message)?'Vừa gửi link rồi, đợi một phút rồi thử lại.':'Không gửi được link: '+error.message,true);return}
+  if(error){lMsg(/signups? not allowed|not found|Signups/i.test(error.message)?'Email này chưa được mời. Nhờ người quản lý mời email này trong Supabase.':/email rate limit/i.test(error.message)?'Supabase chỉ gửi được vài email mỗi giờ và đã hết lượt. Đợi khoảng 1 tiếng, hoặc đăng nhập bằng mật khẩu.':/rate|seconds/i.test(error.message)?'Vừa gửi link rồi, đợi một phút rồi thử lại.':'Không gửi được link: '+error.message,true);return}
   $('lForm').hidden=true;$('cForm').hidden=false;lMsg(`Đã gửi link tới ${lEmail}. Mở email trên chính điện thoại này và bấm đường link trong đó, app sẽ tự đăng nhập. Nếu email có mã số thì nhập ở ô dưới cũng được.`)});
 $('cForm').addEventListener('submit',async e=>{e.preventDefault();const token=$('lCode').value.replace(/\s/g,'');if(!token)return;$('lGo').disabled=true;
   const {error}=await sb.auth.verifyOtp({email:lEmail,token,type:'email'});$('lGo').disabled=false;
   if(error)lMsg('Mã không đúng hoặc đã hết hạn. Bấm Dùng email khác để gửi link mới.',true)});
-$('lBack').addEventListener('click',()=>{$('cForm').hidden=true;$('lForm').hidden=false;$('lCode').value='';lMsg('Nhập email đã được cấp quyền. App sẽ gửi một đường link đăng nhập vào email đó.')});
+$('lBack').addEventListener('click',()=>{$('cForm').hidden=true;$('lForm').hidden=false;$('lCode').value='';lMsg(LMSG)});
 /* ---- lưu hình: bảng chia sẻ trên điện thoại, tải file trên máy tính ---- */
 dlP=Promise.resolve({save:async({filename,data})=>{
   const f=new File([data],filename,{type:'image/png'});
@@ -722,7 +745,7 @@ dlP=Promise.resolve({save:async({filename,data})=>{
 route();
 if(!sb){$('srcText').textContent='Chưa điền cấu hình Supabase trong config.js.'}
 else{
-  sb.auth.onAuthStateChange((ev,session)=>{if(session){if(fromLink)cleanUrl();showLogin(false);if(ev==='INITIAL_SESSION'||(ev==='SIGNED_IN'&&!loadedAt))setTimeout(loadSb,0)}else{showLogin(true);if(linkErr){cleanUrl();lMsg(/expired/i.test(linkErr)?'Link đăng nhập đã hết hạn hoặc đã dùng rồi. Nhập email để gửi link mới.':'Link đăng nhập không dùng được. Nhập email để gửi link mới.',true)}}});
+  sb.auth.onAuthStateChange((ev,session)=>{if(session){if(fromLink&&!$('login').dataset.pw){$('login').dataset.pw=1;setTimeout(()=>openPw('Bạn vừa vào bằng link email. Đặt mật khẩu luôn để lần sau đăng nhập không cần chờ email.'),300)}if(fromLink)cleanUrl();showLogin(false);if(ev==='INITIAL_SESSION'||(ev==='SIGNED_IN'&&!loadedAt))setTimeout(loadSb,0)}else{showLogin(true);if(linkErr){cleanUrl();lMsg(/expired/i.test(linkErr)?'Link đăng nhập đã hết hạn hoặc đã dùng rồi. Nhập email để gửi link mới.':'Link đăng nhập không dùng được. Nhập email để gửi link mới.',true)}}});
 }
 }
 </script>
