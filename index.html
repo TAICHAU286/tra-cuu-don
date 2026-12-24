@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-31OwILLzJ3uSwoosI+yv+clpsdsZT9F5vdmfnr7mUZU='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3OSti/15P+UMGR9k7p3krGLCQpPX1iHwFGGD+RO6AXI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tra cứu đơn và báo cáo sản xuất</title>
@@ -468,6 +468,11 @@ function rebuild(tpl,blocks,d){
   const T=rows[2];T.forEach((v,i)=>{if(/^-?[\d.,]+$/.test(String(v).trim()))T[i]=String(rows.slice(4).reduce((a,r)=>a+num(r[i]),0))});
   return rows;
 }
+/* công đoạn: ô ghi chú kiểu "8cd" là số công đoạn mỗi con; tổng = số lượng × số công đoạn, chỉ tính dòng có ghi */
+function cdCount(sec,q){let cd=0,co=0,khong=0;if(q<0)return null;
+  sec.data.forEach(r=>{let n=0;r.forEach((v,i)=>{if(i===q||n)return;const m=/(?:^|[^\p{L}\d])(\d{1,2})\s*c[đd](?![\p{L}])/iu.exec(v);if(m)n=+m[1]});if(n){cd+=num(r[q])*n;co++}else khong++});
+  return co?{cd,co,khong}:null}
+const cdText=c=>c?`, ${fmt(c.cd)} công đoạn${c.khong?` (${c.khong} dòng chưa ghi cđ)`:''}`:'';
 function renderReport(){
   if(!M.orders)return;let h='';SECS=[];
   if(S.r==='ngay'){
@@ -487,9 +492,9 @@ function renderReport(){
     h=head(`Ngày ${esc(date)}`,sub)+pick+groups.map(g=>`<div class="h3s">${g.name}</div><div class="flow">${g.tiles.map(([l,v])=>`<div class="st ${v?'':'zero'}"><div class="v">${fmt(v)}</div><div class="l">${esc(l)}</div></div>`).join('')}</div>`).join('')+
     `<div class="h3s">Chi tiết từng khâu</div>`;
     const qRe=/^(SL|Số lượng|Đã cắt|Thêu trả|SL giao|SL phát|SL xuất|SL đóng)/i;
-    h+=all.filter(s=>s.data.length).map(s=>{const q=ci(s,qRe),tot=q>=0?s.data.reduce((a,r)=>a+num(r[q]),0):0;
-      const k=secShot(`${name(s)} ngày ${date}`,`${s.data.length} dòng${q>=0?`, tổng ${fmt(tot)} cái`:''}`,s,qRe,`chi-tiet-${name(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9]+/g,'-')}-${date.replace(/\//g,'-')}`);
-      return detailsBlock(esc(name(s)),`${s.data.length} dòng`,secList(s,qRe),false,k)}).join('');
+    h+=all.filter(s=>s.data.length).map(s=>{const q=ci(s,qRe),tot=q>=0?s.data.reduce((a,r)=>a+num(r[q]),0):0,cd=cdCount(s,q);
+      const k=secShot(`${name(s)} ngày ${date}`,`${s.data.length} dòng${q>=0?`, tổng ${fmt(tot)} cái`:''}${cdText(cd)}`,s,qRe,`chi-tiet-${name(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9]+/g,'-')}-${date.replace(/\//g,'-')}`);
+      return detailsBlock(esc(name(s)),cd?`${fmt(tot)} cái · ${fmt(cd.cd)} cđ`:`${s.data.length} dòng`,(cd?`<p class="ps">Tổng ${fmt(tot)} cái, ${fmt(cd.cd)} công đoạn (số lượng × số cđ ghi ở từng dòng)${cd.khong?`. ${cd.khong} dòng chưa ghi cđ nên chưa tính.`:'.'}</p>`:'')+secList(s,qRe),false,k)}).join('');
   }else if(S.r==='tuan'||S.r==='thang'){
     const t=R[S.r]||[],lbl=S.r==='tuan'?'Tuần':'Tháng';
     const rows=t.slice(6,22).filter(r=>r.length>=3&&cell(r,0)&&!/vấn đề|hiện tại/i.test(cell(r,0)));
