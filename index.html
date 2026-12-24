@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tNm7lZXDUTndu60tywi+wsfVzLV6tUfmQcbVH+r1yRo='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jCQsCsq2U9bf55IA0wUbfOOpBdpcelQWeeIOtKxbneI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://mfxmbzayvznpauhwhxbe.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tra cứu đơn và báo cáo sản xuất</title>
@@ -470,7 +470,7 @@ function rebuild(tpl,blocks,d){
 }
 /* công đoạn (khâu hoàn tất): ô ghi chú kiểu "8cd" là số công đoạn mỗi con, dòng không ghi là 1 công đoạn; tổng = số lượng × số công đoạn */
 function cdCount(sec,q){let cd=0,co=0,khong=0;if(q<0||!/hoàn tất/i.test(sec.title))return null;
-  sec.data.forEach(r=>{let n=0;r.forEach((v,i)=>{if(i===q||n)return;const m=/(?:^|[^\p{L}\d])(\d{1,2})\s*c[đd](?![\p{L}])/iu.exec(v);if(m)n=+m[1]});if(n)co++;else{n=1;khong++}cd+=num(r[q])*n});
+  sec.data.forEach(r=>{let n=0;r.forEach((v,i)=>{if(i===q||n)return;const m=/(?:^|[^\p{L}\d])(\d{1,2})\s*(?:c[đd]|công\s*đoạn)(?![\p{L}])/iu.exec(v);if(m)n=+m[1]});if(n)co++;else{n=1;khong++}cd+=num(r[q])*n});
   return{cd,co,khong}}
 const cdText=c=>c?`, ${fmt(c.cd)} công đoạn`:'';
 function renderReport(){
